@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="same-origin">
+<title>Administration des contrats | AUTO REPAR</title>
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="contrats/style.css">
+</head>
+<body class="admin">
+<header class="top"><img src="contrats/logo.png" alt="Point Loc by ADA" width="280" height="145"><h1>Contrats de location</h1></header>
+<main>
+<form id="connexion" hidden>
+<div class="f"><label for="mdp">Mot de passe</label><input id="mdp" type="password" autocomplete="current-password" required></div>
+<div class="row"><button class="btn main">Se connecter</button></div>
+</form>
+<div id="gestion" hidden>
+<div class="row"><button class="btn main" id="nouveau" type="button">Nouveau contrat</button><button class="btn" id="csv" type="button">Exporter en tableau</button><button class="btn" id="zip" type="button">Exporter les PDF</button><button class="btn" id="sortir" type="button">Se déconnecter</button></div>
+<div class="outils"><div><label for="q" class="leg">Rechercher</label><input id="q" type="search" placeholder="Nom, téléphone, plaque, réservation"></div>
+<div><label for="filtre" class="leg">Statut</label><select id="filtre"></select></div></div>
+<p id="compte" class="note"></p>
+</div>
+<p id="msg" role="status"></p>
+<ul class="liste" id="liste"></ul>
+</main>
+<dialog id="dlg"></dialog>
+<script src="contrats/pdf-lib.min.js"></script>
+<script type="module" src="contrats/admin.js"></script>
+</body>
+</html>

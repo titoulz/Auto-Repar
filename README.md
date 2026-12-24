@@ -16,9 +16,11 @@ grutage.html
 garage-lons-le-saunier.html
 depannage-<ville>.html        pages villes (SEO) : lons-le-saunier, dole, champagnole,
                               saint-claude, poligny, morez
-contrats.html                 contrat de location + état descriptif à remplir en ligne (noindex, hors sitemap ;
-                              contrats.html#agence = saisie agence, sans mot de passe)
-contrats/                     PDF vierges, images et pdf-lib utilisés par contrats.html
+contrats.html                 contrat de location + état descriptif à remplir (noindex, hors sitemap)
+                              sans lien : PDF à télécharger ; #t=… : client d'un dossier ; #dossier=… : agence
+admin.html                    administration des contrats (mot de passe)
+contrats/                     scripts, style et PDF vierges de ces deux pages
+api/dossiers.js               API des dossiers (fonction Vercel), stockage Vercel Blob privé
 css/base.css                  structure commune, responsive, composants
 css/theme.css                 couleurs, polices et mise en page du style Atelier
 css/pages.css                 pages services et villes
@@ -36,6 +38,14 @@ ou une ville, aux colonnes du pied de page.
 Les pages services/villes ne sont pas dans le menu principal, volontairement :
 elles sont reliées par le pied de page et la section Zones de l'accueil (liens discrets
 mais visibles, à garder ; une page sans aucun lien serait vue comme une page satellite par Google).
+
+## Contrats : configuration Vercel
+
+1. Storage > Create > Blob, accès **Private**, région Paris (cdg1), relié au projet.
+2. Settings > Environment Variables : `ADMIN_PASSWORD`, 12 caractères au moins.
+3. Redéployer.
+
+Les versions dev et publique partagent le même stockage si celui-ci est relié aux deux environnements.
 
 ## Checklist — à faire
 
