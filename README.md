@@ -16,6 +16,9 @@ grutage.html
 garage-lons-le-saunier.html
 depannage-<ville>.html        pages villes (SEO) : lons-le-saunier, dole, champagnole,
                               saint-claude, poligny, morez
+contrats.html                 contrat de location + état descriptif à remplir en ligne (noindex, hors sitemap ;
+                              contrats.html#agence = saisie agence, sans mot de passe)
+contrats/                     PDF vierges, images et pdf-lib utilisés par contrats.html
 css/base.css                  structure commune, responsive, composants
 css/theme.css                 couleurs, polices et mise en page du style Atelier
 css/pages.css                 pages services et villes
