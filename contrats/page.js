@@ -18,7 +18,14 @@ const totaux=()=>calculer(D),txt=k=>texte(D,k);
 const fige=g=>CLIENT&&!!dossier&&verrouille(dossier.D,g);
 /* Brouillon gardé dans l'onglet en cas de rechargement (les photos n'y sont pas). */
 const CLE='contrat-pointloc'+(ref?'-'+ref:'');
-const save=()=>{modifie=true;try{sessionStorage.setItem(CLE,JSON.stringify({rev:dossier?.rev,D}))}catch(e){}};
+const save=()=>{modifie=true;try{sessionStorage.setItem(CLE,JSON.stringify({rev:dossier?.rev,D}))}catch(e){}reste()};
+/* Ce qu'il manque au client avant d'envoyer la page affichée. */
+function reste(){if(AGENCE)return;let n=0;
+ for(const s of PAGES[tab]){if((s.ret&&!D.retour)||fige(groupe(s)))continue;
+  n+=(s.f||[]).filter(k=>F[k].req&&!lecture(k)&&!(D[k]||'').trim()).length+(s.s||[]).filter(k=>!lecture(k)&&$('f-'+k)&&!D[k]).length;
+  if(s.cgl&&$('f-cgl')&&!D.cgl)n++}
+ if(!n&&$('msg').className==='bad')dire('');
+ $('reste').textContent=$('envoyer').hidden&&ref?'':n?`Encore ${n} ${n>1?'éléments':'élément'} à compléter`:'Tout est complété.'}
 
 /* Une signature ne vaut que pour ce qui a été signé : modifier le contenu ensuite l'efface.
    Les champs du décompte de retour restent modifiables après signature du départ. */
@@ -132,11 +139,19 @@ function choixVehicule(){
  s.value=vehiculeActuel()?.id||'';
  return el('div',{class:'f',style:'margin-top:12px'},el('label',{for:'vehicule',text:'Véhicule de la flotte'}),s);}
 
+/* Le client voit d'abord ce qu'il loue. */
+function resume(){const v=[D.marque,D.modele].filter(Boolean).join(' '),t=totaux().ttc,h=x=>x?` à ${x.replace(':',' h ')}`:'';
+ if(!v&&!D.depDate)return null;
+ return el('section',{class:'resume'},el('h2',{text:v||'Votre location'}),
+  D.depDate?el('p',{text:`Du ${txt('depDate')}${h(D.depHeure)}${D.retDate?` au ${txt('retDate')}${h(D.retHeure)}`:''}`}):null,
+  t?el('p',{class:'prix',text:`${eur(t)} € TTC`}):null)}
+
 const groupe=s=>tab==='contrat'?'contrat':s.ret?'retour':'depart';
 function render(){
  for(const p in PAGES)$('t-'+p).setAttribute('aria-selected',p===tab);
  if(tab==='etat'&&!fige('depart'))for(const k in LIES)if(!D[k]&&LIES[k]())D[k]=LIES[k]();
  const form=$('form');form.replaceChildren();dire('');
+ if(CLIENT&&tab==='contrat'){const r=resume();if(r)form.append(r)}
  let dernier;
  for(const s of PAGES[tab]){
   const g=groupe(s),bloque=fige(g),sec=el('section',{},el('h2',{text:s.h})),fs=s.f||[],edit=fs.filter(k=>!lecture(k)),lus=fs.filter(k=>lecture(k)&&D[k]);
@@ -150,7 +165,8 @@ function render(){
   else remplir(sec,s,edit,lus);
   form.append(el('fieldset',{disabled:bloque},sec));}
  const g=tab==='contrat'?['contrat']:['depart','retour'];
- $('envoyer').hidden=!ref||(CLIENT&&g.every(fige));
+ $('envoyer').hidden=!ref||(CLIENT&&g.every(fige));reste();
+ ($('envoyer').hidden?$('envoyer').parentNode:$('copie')).append($('pdf'));
 }
 function remplir(sec,s,edit,lus){
  if(s.car)sec.append(voiture());
@@ -190,7 +206,7 @@ async function lireCgl(){const w=window.open('','_blank');const {PDFDocument}=PD
 
 
 function valider(){const e=controler();if(!e.length)return true;
- dire(e.length===1?'Un point est à corriger.':`${e.length} points sont à corriger.`,true);const i=$('f-'+e[0]);if(i){i.scrollIntoView({block:'center'});i.focus({preventScroll:true})}return false}
+ dire(!AGENCE?'Complétez ou corrigez les champs en rouge.':e.length===1?'Un point est à corriger.':`${e.length} points sont à corriger.`,true);const i=$('f-'+e[0]);if(i){i.scrollIntoView({block:'center'});i.focus({preventScroll:true})}return false}
 async function agir(texte,f){if(occupe)return;occupe=true;for(const b of['pdf','envoyer'])$(b).disabled=true;dire(texte);
  try{await f()}catch(x){console.error(x);dire(x.code||x.message?.startsWith('Connexion')?x.message:"L'opération a échoué. Réessayez.",true);if(x.code===401)location.href='admin.html'}
  occupe=false;for(const b of['pdf','envoyer'])$(b).disabled=false}
@@ -205,7 +221,7 @@ $('envoyer').addEventListener('click',()=>{if(!valider())return;agir('Envoi…',
  for(const[i,p]of neuves.entries()){dire(`Envoi des photos (${i+1} sur ${neuves.length})…`);await api('photo',{...acces,photo:p.id,octets:p.blob});p.data=p.blob;delete p.blob}
  dire('Enregistrement…');
  recevoir(await api('enregistrer',{...acces,json:{rev:dossier.rev,D,photos:nettoyerPhotos(photos)}}));
- render();dire(AGENCE?'Dossier enregistré.':"C'est envoyé à l'agence. Vous pouvez garder une copie en téléchargeant le PDF.");if(CLIENT)$('msg').scrollIntoView({block:'center'})})});
+ render();dire(AGENCE?'Dossier enregistré.':"C'est envoyé à l'agence. Vous pouvez garder une copie en téléchargeant le PDF.");if(CLIENT)scrollTo(0,0)})});
 
 function recevoir(d){const anciennes=new Map(photos.map(p=>[p.id,p]));dossier=d;D={...d.D};photos=d.photos.map(p=>({...anciennes.get(p.id),...p}));modifie=false;try{sessionStorage.removeItem(CLE)}catch(e){}}
 for(const p in PAGES)$('t-'+p).addEventListener('click',()=>{tab=p;render()});
@@ -219,7 +235,7 @@ let brouillon=null;try{brouillon=JSON.parse(sessionStorage.getItem(CLE))}catch(e
 try{
  if(ref){dire('Chargement du dossier…');const f=AGENCE?api('flotte').catch(()=>[]):[];recevoir(await api('dossier',acces));flotte=await f}
  if(brouillon?.D&&brouillon.rev===dossier?.rev){const n=nettoyer(brouillon.D,TOUTES.filter(k=>!(lecture(k)&&F[k]||Object.keys(GROUPES).some(g=>fige(g)&&GROUPES[g].includes(k)))));D={...D,...n};modifie=true}
- $('corps').hidden=false;render();
+ $('corps').hidden=$('actions').hidden=$('copie').hidden=false;render();
  if(AGENCE){let m=null;try{m=JSON.parse(sessionStorage.getItem(CLE_LECTURE));sessionStorage.removeItem(CLE_LECTURE)}catch(e){}
   if(m?.id===ref){$('lecture').textContent=m.texte;$('lecture').hidden=false}}
 }catch(x){if(x.code===401)location.replace('admin.html');dire(x.message,true)}

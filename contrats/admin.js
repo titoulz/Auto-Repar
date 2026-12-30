@@ -25,8 +25,9 @@ function render(){const l=choisis();
    el('p',{text:[[d.vehicule,d.immat].filter(Boolean).join(', ')||'Véhicule à renseigner',d.depart&&`du ${dateFr(d.depart)}${d.retour?' au '+dateFr(d.retour):''}`].filter(Boolean).join(', ')}),
    el('p',{class:'note',text:[d.ttc?`${eur(d.ttc)} € TTC`:'Tarif à renseigner',d.photos&&`${d.photos} photo${d.photos>1?'s':''}`,'modifié le '+new Date(d.maj).toLocaleDateString('fr-FR')].filter(Boolean).join(', ')})),
    el('div',{},el('span',{class:'etat','data-s':d.statut,text:STATUTS[d.statut]})),
-   el('div',{class:'row'},el('a',{class:'btn',href:'contrats.html#dossier='+d.id,text:'Ouvrir'}),b('Lien client',()=>lien(d)),b('PDF contrat',()=>pdf(d,'contrat')),b('PDF état descriptif',()=>pdf(d,'etat')),
-    d.clos||d.statut!=='termine'?b(d.clos?'Rouvrir':'Clôturer',()=>cloturer(d)):null,b('Supprimer',()=>supprimer(d))))}))}
+   el('div',{class:'row'},el('a',{class:'btn',href:'contrats.html#dossier='+d.id,text:'Ouvrir'}),b('QR code et lien',()=>lien(d))),
+   el('details',{},el('summary',{text:'PDF, clôture et suppression'}),el('div',{class:'row'},b('PDF contrat',()=>pdf(d,'contrat')),b('PDF état descriptif',()=>pdf(d,'etat')),
+    d.clos||d.statut!=='termine'?b(d.clos?'Rouvrir':'Clôturer',()=>cloturer(d)):null,b('Supprimer',()=>supprimer(d)))))}))}
 
 const dialogue=(titre,...c)=>ouvrir(titre,false,...c);
 

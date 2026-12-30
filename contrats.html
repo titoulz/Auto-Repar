@@ -20,9 +20,13 @@
 <button role="tab" id="t-etat" aria-controls="form">État descriptif</button>
 </div>
 <form id="form" novalidate role="tabpanel"></form>
-<div class="row"><button class="btn main" type="button" id="envoyer" hidden></button><button class="btn" type="button" id="pdf">Télécharger le PDF</button></div>
 </div>
+<div class="barre">
 <p id="msg" role="status"></p>
+<div id="actions" hidden><p id="reste" class="note"></p>
+<div class="row"><button class="btn main" type="button" id="envoyer" hidden></button></div></div>
+</div>
+<div class="row" id="copie" hidden><button class="btn" type="button" id="pdf">Télécharger le PDF</button></div>
 <div class="foot note">
 <p><span id="info"></span> <a href="mentions-legales.html#donnees-personnelles">Vos données personnelles</a></p>
 <p><a href="index.html#location">Retour au site AUTO REPAR</a></p>
