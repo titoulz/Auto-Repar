@@ -50,6 +50,9 @@ Le bouton « Créer depuis un permis ou une carte d'identité » n'a besoin d'au
 installé sur le PC du gérant, avec son abonnement Claude (voir `lecteur/LISEZMOI.md`).
 Depuis un téléphone, les photos passent par le cache temporaire de Vercel (`api/_lib/lecture.js`), que ce PC interroge toutes les 6 secondes.
 
+« Démarrer un contrat » : l'agence choisit véhicule, durée et tarifs, puis le client scanne un QR code (`contrats/qr.js`, généré dans la page) et termine
+sur son téléphone. Il peut aussi remplir ses champs depuis une photo de ses papiers (6 lectures par contrat et par jour), si le PC du lecteur est allumé.
+
 Les versions dev et publique partagent le même stockage si celui-ci est relié aux deux environnements.
 
 ## Checklist — à faire

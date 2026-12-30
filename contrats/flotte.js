@@ -1,5 +1,5 @@
 import {VEHICULE,MAX_PHOTOS_VEHICULE,versContrat,immatSimple,nettoyerVehicule,nb,eur} from './champs.js';
-import {$,el,api,reduire,idAlea} from './commun.js';
+import {$,el,api,reduire,idAlea,dialogue,fermer,photoVehicule} from './commun.js';
 
 let L=[],occupe=false;
 const dire=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':''};
@@ -10,7 +10,7 @@ async function agir(texte,f,dit=dire){if(occupe)return;occupe=true;dit(texte);
 
 const simple=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const nomDe=v=>`${v.marque} ${v.modele}`;
-const adresse=(v,p)=>{const u=new URL('../api/dossiers',import.meta.url);u.search=new URLSearchParams({action:'vehiculePhoto',id:v.id,photo:p});return u.href};
+const adresse=(v,p)=>photoVehicule(v.id,p);
 const km=n=>nb(n).toLocaleString('fr-FR')+' km';
 
 function render(){const mots=simple($('q').value).split(/\s+/).filter(Boolean);
@@ -29,8 +29,6 @@ function render(){const mots=simple($('q').value).split(/\s+/).filter(Boolean);
 
 const contrat=v=>agir('Création du contrat…',async()=>{location.href='contrats.html#dossier='+(await api('creer',{json:{D:versContrat(v)}})).id});
 
-const fermer=()=>$('dlg').close();
-function dialogue(titre,large,...c){const d=$('dlg');d.className=large?'large':'';d.setAttribute('aria-label',titre);d.replaceChildren(el('h2',{text:titre}),...c);d.showModal();d.scrollTop=0;return d}
 const supprimer=v=>dialogue('Supprimer ce véhicule ?',false,el('p',{text:`La fiche ${nomDe(v)} (${v.immat}) et ses photos seront effacées définitivement. Les contrats déjà créés ne changent pas.`}),
  el('div',{class:'row'},el('button',{class:'btn main',type:'button',text:'Supprimer',onclick:()=>{fermer();agir('Suppression…',async()=>{await api('vehiculeSupprimer',{id:v.id,json:{}});L=L.filter(x=>x.id!==v.id);render();dire('Véhicule supprimé.')})}}),
   el('button',{class:'btn',type:'button',text:'Annuler',onclick:fermer})));

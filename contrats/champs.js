@@ -114,6 +114,11 @@ export const IDENTITE=['nom','naisDate','naisLieu','adresse','permis','permisLe'
 export const MAX_LECTURE=4;
 export const dateValide=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !isNaN(d)&&d.toISOString().startsWith(v)};
 
+/* Champs que l'agence remplit pour démarrer un contrat. Ceux de la location sont alors fixés : le client ne peut plus les changer. */
+const partie=h=>PAGES.contrat.find(s=>s.h===h).f;
+export const LOCATION=partie('Location');
+export const DEMARRAGE=[...LOCATION,...partie('Véhicule et réservation'),...partie('Tarifs et garanties')];
+
 /* Fiche d'un véhicule de la flotte. c : champ du contrat qu'elle remplit ; d : valeur par défaut. */
 export const VEHICULE={
  marque:{l:'Marque',req:1,w:2,c:'marque'},

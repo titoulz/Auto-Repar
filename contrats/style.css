@@ -71,3 +71,14 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 a.btn{display:inline-flex;align-items:center;text-decoration:none}
 
 @media(min-width:760px){.flotte>li{grid-template-columns:160px 1fr auto}.vignette{height:110px;grid-row:span 2}.flotte .row{grid-column:2/-1}}
+.qr{display:block;width:min(100%,320px);margin:8px auto 12px;background:#fff}
+.cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:12px 0}
+.carte{display:flex;flex-direction:column;gap:2px;padding:8px;border:2px solid #ddd8d8;border-radius:6px;background:#fff;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.carte img,.carte .vide{display:flex;align-items:center;justify-content:center;width:100%;height:90px;object-fit:cover;border-radius:4px;background:#f7f5f5;color:#5a5555;margin-bottom:4px}
+.carte[aria-pressed=true]{border-color:#d3182a;box-shadow:0 0 0 2px #d3182a}
+.carte:disabled{opacity:.5;cursor:default}
+.choix[aria-pressed=true]{background:#1c1a1a;color:#fff}
+.attention{background:#fdeec8;padding:12px 16px;border-radius:4px;margin:16px 0 0}
+.total{margin:16px 0 0}
+summary{cursor:pointer;padding:12px 0;font-weight:bold}
+dialog section{border:0;margin:0;padding:0 0 8px}

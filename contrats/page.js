@@ -1,6 +1,7 @@
 import {F,SIG,PAGES,GROUPES,TOUTES,JAUGE,MARK,MAX_PHOTOS,nettoyer,nettoyerPhotos,CLES_VEHICULE,versContrat,immatSimple,totaux as calculer,txt as texte,eur,estAgence,verrouille} from './champs.js';
 import {fabriquer,modele,ansi,nomFichier,telecharger,PDFLib} from './pdf.js';
-import {$,el,api,reduire,idAlea,CLE_LECTURE} from './commun.js';
+import {$,el,api,reduire,idAlea,CLE_LECTURE,fermer} from './commun.js';
+import {depuisPiece} from './lecture.js';
 
 /* Trois usages : #dossier=<id> pour l'agence connectée, #t=<jeton> pour le client d'un dossier,
    rien pour remplir et télécharger un PDF sans l'envoyer. */
@@ -32,7 +33,7 @@ function annulerSignatures(k){
  dire('Le document a changé après signature : il faut le signer à nouveau.',true);}
 const set=(k,v)=>{if((D[k]||'')!==v)annulerSignatures(k);D[k]=v;save();const i=document.getElementById('f-'+k);if(i)i.removeAttribute('aria-invalid');const x=document.getElementById('x-'+k);if(x)x.remove();
  const z=$('ttc');if(z)z.replaceWith(totalBloc());};
-const lecture=k=>!AGENCE&&estAgence(k);
+const lecture=k=>!AGENCE&&(estAgence(k)||!!dossier?.fixes?.includes(k));
 
 function champ(k){
  const f=F[k],id='f-'+k,w=el('div',{class:'f w'+(f.w||6)});
@@ -103,6 +104,16 @@ function blocPhotos(cat){
  w.append(g,el('div',{class:'row'},el('label',{class:'btn depot'},'Prendre une photo',el('input',{type:'file',accept:'image/*',capture:'environment',onchange:ajouter})),
   el('label',{class:'btn depot'},'Choisir des photos',el('input',{type:'file',accept:'image/*',multiple:true,'data-cat':cat,onchange:ajouter}))),st);return w;}
 
+/* ---- Champs remplis à partir du permis ou de la pièce d'identité (agence et client) ---- */
+const lirePapiers=()=>depuisPiece({titre:'Remplir depuis un permis ou une carte d’identité',bouton:'Remplir les champs',jeton:CLIENT?ref:undefined,max:MAX_PHOTOS-photos.length,
+ deconnecte:()=>{location.href='admin.html'},
+ async fini({D:lu,remarque,photos:ph}){dire('');
+  for(const k in lu)set(k,lu[k]);
+  if(ph.length){photos.push(...ph.map(p=>({...p,cat:'contrat',legende:''})));modifie=true}
+  const m=$('msg').textContent;fermer();render();if(m)dire(m,true);
+  $('lecture').textContent='Champs remplis à partir des photos : vérifiez-les avec '+(CLIENT?'vos':'les')+' documents, puis complétez le reste.'+(remarque?` À noter : ${remarque}`:'');
+  $('lecture').hidden=false;$('lecture').scrollIntoView({block:'center'})}});
+
 /* ---- Véhicule choisi dans la flotte (agence) ---- */
 const vehiculeActuel=()=>flotte.find(v=>immatSimple(v.immat)===immatSimple(D.immat));
 function choisirVehicule(v){
@@ -144,6 +155,7 @@ function render(){
 function remplir(sec,s,edit,lus){
  if(s.car)sec.append(voiture());
  if(lus.length)sec.append(el('dl',{},...lus.flatMap(k=>[el('dt',{text:F[k].l}),el('dd',{text:txt(k)})])));
+ if(ref&&edit.includes('nom')&&!fige('contrat'))sec.append(el('div',{class:'row'},el('button',{class:'btn',type:'button',text:'Remplir depuis un permis ou une carte d’identité',onclick:lirePapiers})));
  if(AGENCE&&(s.f||[]).includes('immat'))sec.append(choixVehicule());
  if(edit.length)sec.append(el('div',{class:'grid'},...edit.map(champ)));
  if(s.total)sec.append(totalBloc());

@@ -2,7 +2,7 @@
    Trois accès : l'agence (cookie de session), le client (en-tête X-Dossier, limité à son dossier)
    et le PC qui lit les photos (en-tête X-Lecteur, limité aux actions travail et resultat). */
 import { randomBytes } from 'node:crypto';
-import { CLES_VEHICULE, GROUPES, IDENTITE, SIG, estAgence, nettoyer, nettoyerPhotos, nettoyerVehicule, statut, totaux, verrouille, MAX_PHOTOS, MAX_LECTURE } from '../contrats/champs.js';
+import { CLES_VEHICULE, DEMARRAGE, GROUPES, IDENTITE, LOCATION, SIG, estAgence, nettoyer, nettoyerPhotos, nettoyerVehicule, statut, totaux, verrouille, MAX_PHOTOS, MAX_LECTURE } from '../contrats/champs.js';
 import { lire, ecrire, ecrirePhoto, lirePhoto, cheminPhoto, supprimer, lister } from './_lib/stockage.js';
 import * as acces from './_lib/acces.js';
 import * as lecture from './_lib/lecture.js';
@@ -62,13 +62,13 @@ async function jpeg(req) {
   return o;
 }
 
-/* Le client ne modifie ni les champs de l'agence, ni une partie qu'il a déjà signée. */
+/* Le client ne modifie ni les champs de l'agence, ni ceux qu'elle a fixés en démarrant le contrat, ni une partie qu'il a déjà signée. */
 function fusionClient(avant, recu, photosRecues) {
   const D = { ...avant.D };
   for (const g in GROUPES) {
     if (verrouille(avant.D, g)) continue;
     for (const k of GROUPES[g]) {
-      if (estAgence(k)) continue;
+      if (estAgence(k) || fixes(avant).includes(k)) continue;
       if (k in recu) D[k] = recu[k]; else delete D[k];
     }
   }
@@ -99,7 +99,8 @@ async function enregistrer(id, agence, b) {
   return d;
 }
 
-const vue = d => ({ id: d.id, rev: d.rev, D: d.D, photos: d.photos, signe: d.signe, clos: !!d.clos, statut: statut(d) });
+const fixes = d => (d.fixes || []).filter(k => d.D[k]);
+const vue = d => ({ id: d.id, fixes: fixes(d), rev: d.rev, D: d.D, photos: d.photos, signe: d.signe, clos: !!d.clos, statut: statut(d) });
 
 async function traiter(req) {
   const url = new URL(req.url, 'http://local'), action = url.searchParams.get('action') || '', post = req.method === 'POST';
@@ -162,9 +163,10 @@ async function traiter(req) {
       return new Response(s, { headers: { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=2592000, immutable' } });
     }
     if (agence && action === 'lecteur') return reponse({ jeton: await acces.jetonLecteur() });
-    if (agence && action === 'lecture') {
-      if (!ID.test(id || '')) throw new Refus(404, 'Demande inconnue.');
-      return reponse(await lecture.suivre(id));
+    if (action === 'lecture') {
+      const n = url.searchParams.get('demande');
+      if (!ID.test(n || '')) throw new Refus(404, 'Demande inconnue.');
+      return reponse(await lecture.suivre(n, agence ? 'agence' : id));
     }
     if (agence && action === 'lien') { await ouvrir(id); return reponse({ jeton: await acces.jeton(id) }); }
     throw new Refus(404, 'Action inconnue.');
@@ -177,6 +179,15 @@ async function traiter(req) {
     if (!agence && Object.keys(GROUPES).every(g => verrouille(d.D, g))) throw new Refus(403, 'Ce dossier est déjà signé.');
     await ecrirePhoto(id, p, await jpeg(req));
     return reponse({ ok: true });
+  }
+  if (action === 'lecture') {
+    const b = await corps(req);
+    if (!lecture.valides(b?.photos, MAX_LECTURE)) throw new Refus(400, 'Photos refusées.');
+    if (!agence) {
+      if (verrouille((await ouvrir(id)).valeur.D, 'contrat')) throw new Refus(403, 'Ce contrat est déjà signé.');
+      if (!await lecture.autorise(id)) throw new Refus(429, 'Trop de lectures pour ce contrat. Remplissez les champs à la main.');
+    }
+    return reponse({ id: await lecture.demander(b.photos, agence ? 'agence' : id) });
   }
   if (!agence) throw new Refus(403, 'Action refusée.');
   if (action.startsWith('vehicule') && !ID.test(id || '')) throw new Refus(400, 'Véhicule inconnu.');
@@ -194,14 +205,10 @@ async function traiter(req) {
     return reponse({ ok: true });
   }
   if (action === 'vehiculeSupprimer') { await flotte.retirer(id); return reponse({ ok: true }); }
-  if (action === 'lecture') {
-    const b = await corps(req);
-    if (!lecture.valides(b?.photos, MAX_LECTURE)) throw new Refus(400, 'Photos refusées.');
-    return reponse({ id: await lecture.demander(b.photos) });
-  }
   if (action === 'creer') {
     const b = await corps(req), maintenant = new Date().toISOString();
-    const d = { id: randomBytes(8).toString('hex'), rev: 1, cree: maintenant, maj: maintenant, D: { avenant: 'Non', ...nettoyer(b?.D, [...IDENTITE, ...CLES_VEHICULE]) }, photos: [], signe: {} };
+    const d = { id: randomBytes(8).toString('hex'), rev: 1, cree: maintenant, maj: maintenant, D: { avenant: 'Non', ...nettoyer(b?.D, [...IDENTITE, ...CLES_VEHICULE, ...DEMARRAGE]) }, photos: [], signe: {} };
+    if (b?.fixer === true) d.fixes = LOCATION.filter(k => d.D[k]);
     if (!await ecrire(chemin(d.id), d)) throw new Error('identifiant déjà pris');
     await indexer(d);
     return reponse(vue(d));
