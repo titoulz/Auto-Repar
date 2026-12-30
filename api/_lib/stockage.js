@@ -34,7 +34,8 @@ export const cheminPhoto = (id, photo) => `photos/${id}/${photo}.jpg`;
 export const ecrirePhoto = (id, photo, octets) =>
   put(cheminPhoto(id, photo), octets, { ...PRIVE, contentType: 'image/jpeg', addRandomSuffix: false, allowOverwrite: false });
 export async function lirePhoto(id, photo) {
-  const r = await get(cheminPhoto(id, photo), PRIVE);
+  /* Sans cache : une photo supprimée ne doit plus être lisible. */
+  const r = await get(cheminPhoto(id, photo), { ...PRIVE, useCache: false });
   return r?.statusCode === 200 ? r.stream : null;
 }
 export const supprimer = chemins => chemins.length ? del(chemins) : undefined;
