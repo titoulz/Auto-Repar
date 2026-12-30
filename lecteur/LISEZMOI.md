@@ -14,13 +14,14 @@ sans API payée au token : les photos sont lues par Claude Code, sur le PC de l'
 
 ## Depuis un téléphone
 
-Une fois, sur ce PC : ouvrir la page des contrats, cliquer sur « Créer depuis un permis ou une carte d'identité »,
-puis « Relier ce PC aux téléphones ». Le bouton marche ensuite depuis n'importe quel téléphone connecté à l'administration.
+Une fois, sur ce PC : ouvrir la page des contrats, se connecter, et accepter si le navigateur demande l'accès au réseau local.
+Le PC est alors relié tout seul, et le bouton marche depuis n'importe quel téléphone connecté à l'administration.
+En cas de doute : « Relier ce PC aux téléphones », en bas de la fenêtre du bouton, dit ce qui bloque.
 
 - Le PC doit être allumé, session Windows ouverte, hors veille et connecté à Internet.
 - Les photos passent par le cache temporaire de Vercel : effacées dès que le PC les prend, au plus tard après 5 minutes.
-- Un seul PC et un seul site à la fois : relier depuis un autre site (dev ou public) remplace le précédent.
-- Changer `ADMIN_PASSWORD` annule la liaison : il faut relier le PC à nouveau.
+- Un seul PC et un seul site à la fois : ouvrir la page d'un autre site (dev ou public) sur ce PC remplace le précédent.
+- Changer `ADMIN_PASSWORD` annule la liaison : rouvrir la page des contrats sur ce PC.
 
 ## À savoir
 

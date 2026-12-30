@@ -75,7 +75,7 @@ async function parLeSite(photos,arret){
   const duree=Date.now()-debut;
   if(s?.etat==='fait')return s;
   if(s?.etat==='perdu')throw souci(ECHEC);
-  if(s?.etat==='attente'&&duree>40000)throw souci("Le PC de l'agence ne répond pas. Vérifiez qu'il est allumé, connecté à Internet et relié au site (sur ce PC : même bouton, puis « Relier ce PC aux téléphones »).");
+  if(s?.etat==='attente'&&duree>40000)throw souci("Le PC de l'agence ne répond pas. Vérifiez qu'il est allumé et connecté à Internet, puis ouvrez-y une fois cette page.");
   if(duree>180000)throw souci(ECHEC);
  }
  return{}}
@@ -89,6 +89,8 @@ async function lireDocuments(photos,arret){let r,o;
  for(const k of IDENTITE){const v=t(lu[k]);if(v&&(F[k].t!=='date'||dateValide(v)))D[k]=v.slice(0,F[k].max||60)}
  if(!Object.keys(D).length)throw souci('Aucune information lisible sur ces photos. '+(remarque||'Reprenez-les de plus près, sans reflet.'));
  return{D,remarque}}
+/* Sur le PC de l'agence, ouvrir cette page suffit : le lecteur reçoit un accès limité aux photos à lire. */
+const associer=async()=>local('associer',{jeton:(await api('lecteur')).jeton});
 function depuisPiece(){
  let ph=[],ferme=false,prepare=0;
  const g=el('div',{class:'photos'}),st=el('p',{role:'status'}),garder=el('input',{type:'checkbox',checked:true});
@@ -115,10 +117,10 @@ function depuisPiece(){
   }catch(x){console.error(x);if(x.code===401){fermer();connexion();dire(x.message,true)}
    else dit(x.code||x.message?.startsWith('Connexion')?x.message:"L'opération a échoué. Réessayez.",true)}
   finally{occupe=false;creer.disabled=!ph.length}}
- /* À faire une fois sur le PC de l'agence : le lecteur reçoit un accès limité aux photos à lire. */
+ /* Secours, si la liaison automatique a échoué : dit pourquoi. */
  async function relier(){if(occupe)return;occupe=true;dit('Liaison en cours…');
-  try{const{jeton}=await api('lecteur');let r;
-   try{r=await local('associer',{jeton})}catch{throw souci("Le lecteur ne répond pas sur ce PC. Installez-le ou relancez son installation.")}
+  try{let r;
+   try{r=await associer()}catch(x){if(x.code)throw x;throw souci("Le lecteur ne répond pas sur ce PC. Installez-le ou relancez son installation.")}
    if(!r.ok)throw souci(r.status===404?"Le lecteur de ce PC est trop ancien. Relancez son installation.":'La liaison a échoué. Réessayez.');
    dit('Ce PC est relié : les photos envoyées depuis un téléphone seront lues ici tant qu’il est allumé.');
   }catch(x){console.error(x);if(x.code===401){fermer();connexion();dire(x.message,true)}else dit(x.message,true)}
@@ -139,7 +141,7 @@ $('filtre').append(...[['tous','Tous'],['actifs','Non terminés'],...Object.entr
 $('filtre').addEventListener('change',render);
 
 function connexion(){$('gestion').hidden=true;$('liste').replaceChildren();$('connexion').hidden=false;$('mdp').value='';$('mdp').focus()}
-async function charger(){L=await api('liste');$('connexion').hidden=true;$('gestion').hidden=false;render();dire('')}
+async function charger(){L=await api('liste');$('connexion').hidden=true;$('gestion').hidden=false;render();dire('');if(!MOBILE)associer().catch(()=>{})}
 $('connexion').addEventListener('submit',e=>{e.preventDefault();agir('Connexion…',async()=>{await api('connexion',{json:{motDePasse:$('mdp').value}});await charger()})});
 dire('Chargement…');
 charger().catch(x=>{if(x.code===401){connexion();dire('')}else dire(x.message,true)});
