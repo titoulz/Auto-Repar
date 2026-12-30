@@ -9,9 +9,10 @@ import { get, put, del, list, BlobPreconditionFailedError } from '@vercel/blob';
 const PRIVE = { access: 'private' };
 
 export async function lire(chemin) {
-  const r = await get(chemin, { ...PRIVE, useCache: false });
+  /* Sans compression : une réponse compressée porte un ETag faible (W/"…"), refusé par ifMatch. */
+  const r = await get(chemin, { ...PRIVE, useCache: false, headers: { 'accept-encoding': 'identity' } });
   if (r?.statusCode !== 200) return null;
-  return { valeur: await new Response(r.stream).json(), etag: r.blob.etag };
+  return { valeur: await new Response(r.stream).json(), etag: r.blob.etag.replace(/^W\//, '') };
 }
 
 /* etag absent : création, refusée si le fichier existe déjà. Renvoie false en cas de conflit. */
