@@ -39,6 +39,13 @@ export async function estConnecte(req) {
   return !!m && +m[1] > Date.now() / 1000 && egal(m[2], await session(m[1]));
 }
 
+/* Accès du PC de l'agence, limité aux photos à lire. Changer le mot de passe l'annule. */
+export const jetonLecteur = () => signer(`lecteur:${h(motDePasse()).toString('hex')}`);
+export async function estLecteur(req) {
+  const j = req.headers.get('x-lecteur');
+  return !!j && configure() && egal(j, await jetonLecteur());
+}
+
 export const jeton = async id => `${id}.${await signer('client:' + id)}`;
 export async function dossierDuJeton(req) {
   const m = /^([a-f0-9]{16})\.([\w-]{43})$/.exec(req.headers.get('x-dossier') || '');

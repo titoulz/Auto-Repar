@@ -12,9 +12,19 @@ sans API payée au token : les photos sont lues par Claude Code, sur le PC de l'
    puisque les photos sont des pièces d'identité de clients.
 4. Au premier clic sur le bouton, accepter si le navigateur demande l'accès au réseau local ou aux applications de l'appareil.
 
+## Depuis un téléphone
+
+Une fois, sur ce PC : ouvrir la page des contrats, cliquer sur « Créer depuis un permis ou une carte d'identité »,
+puis « Relier ce PC aux téléphones ». Le bouton marche ensuite depuis n'importe quel téléphone connecté à l'administration.
+
+- Le PC doit être allumé, session Windows ouverte, hors veille et connecté à Internet.
+- Les photos passent par le cache temporaire de Vercel : effacées dès que le PC les prend, au plus tard après 5 minutes.
+- Un seul PC et un seul site à la fois : relier depuis un autre site (dev ou public) remplace le précédent.
+- Changer `ADMIN_PASSWORD` annule la liaison : il faut relier le PC à nouveau.
+
 ## À savoir
 
-- Le bouton marche seulement sur ce PC, allumé, dans Chrome, Edge ou Firefox. Ailleurs, un message l'indique.
+- Sur ce PC, utiliser Chrome, Edge ou Firefox. Si le PC est éteint, un message l'indique.
 - Les lectures comptent dans les limites de l'abonnement.
 - `sites.txt` : adresses autorisées (site public et version dev). Relancer `installer.cmd` après un changement.
 - Si le message demande de se reconnecter : relancer `installer.cmd`.

@@ -1,9 +1,11 @@
 /* API des dossiers de location. Une seule fonction, l'action est dans ?action=…
-   Deux accès : l'agence (cookie de session) et le client (en-tête X-Dossier, limité à son dossier). */
+   Trois accès : l'agence (cookie de session), le client (en-tête X-Dossier, limité à son dossier)
+   et le PC qui lit les photos (en-tête X-Lecteur, limité aux actions travail et resultat). */
 import { randomBytes } from 'node:crypto';
-import { GROUPES, IDENTITE, SIG, estAgence, nettoyer, nettoyerPhotos, statut, totaux, verrouille, MAX_PHOTOS } from '../contrats/champs.js';
+import { GROUPES, IDENTITE, SIG, estAgence, nettoyer, nettoyerPhotos, statut, totaux, verrouille, MAX_PHOTOS, MAX_LECTURE } from '../contrats/champs.js';
 import { lire, ecrire, ecrirePhoto, lirePhoto, cheminPhoto, supprimer, lister } from './_lib/stockage.js';
 import * as acces from './_lib/acces.js';
+import * as lecture from './_lib/lecture.js';
 
 const ID = /^[a-f0-9]{16}$/;
 const PHOTO_MAX = 2_000_000;
@@ -107,6 +109,21 @@ async function traiter(req) {
   }
   if (post && action === 'deconnexion') return reponse({ ok: true }, 200, { 'Set-Cookie': acces.cookieVide });
 
+  if (req.headers.has('x-lecteur')) {
+    if (!await acces.estLecteur(req)) throw new Refus(401, 'Ce PC doit être relié à nouveau.');
+    if (!post && action === 'travail') {
+      const t = await lecture.prendre();
+      return t ? reponse(t) : new Response(null, { status: 204, headers: { 'Cache-Control': 'private, no-store' } });
+    }
+    if (post && action === 'resultat') {
+      const b = await corps(req);
+      if (!ID.test(b?.id || '')) throw new Refus(400, 'Demande inconnue.');
+      await lecture.rendre(b.id, b);
+      return reponse({ ok: true });
+    }
+    throw new Refus(403, 'Action refusée.');
+  }
+
   const client = req.headers.has('x-dossier');
   let agence = false, id = url.searchParams.get('id');
   if (client) {
@@ -127,6 +144,11 @@ async function traiter(req) {
       return new Response(s, { headers: { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' } });
     }
     if (agence && action === 'liste') return reponse((await lire('index.json'))?.valeur ?? await reconstruire());
+    if (agence && action === 'lecteur') return reponse({ jeton: await acces.jetonLecteur() });
+    if (agence && action === 'lecture') {
+      if (!ID.test(id || '')) throw new Refus(404, 'Demande inconnue.');
+      return reponse(await lecture.suivre(id));
+    }
     if (agence && action === 'lien') { await ouvrir(id); return reponse({ jeton: await acces.jeton(id) }); }
     throw new Refus(404, 'Action inconnue.');
   }
@@ -143,6 +165,11 @@ async function traiter(req) {
     return reponse({ ok: true });
   }
   if (!agence) throw new Refus(403, 'Action refusée.');
+  if (action === 'lecture') {
+    const b = await corps(req);
+    if (!lecture.valides(b?.photos, MAX_LECTURE)) throw new Refus(400, 'Photos refusées.');
+    return reponse({ id: await lecture.demander(b.photos) });
+  }
   if (action === 'creer') {
     const b = await corps(req), maintenant = new Date().toISOString();
     const d = { id: randomBytes(8).toString('hex'), rev: 1, cree: maintenant, maj: maintenant, D: { avenant: 'Non', ...nettoyer(b?.D, IDENTITE) }, photos: [], signe: {} };

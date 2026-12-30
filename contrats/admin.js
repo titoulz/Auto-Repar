@@ -58,33 +58,51 @@ $('nouveau').addEventListener('click',()=>agir('Création…',async()=>{location
 /* ---- Contrat prérempli à partir de photos du permis ou de la pièce d'identité ---- */
 const base64=b=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>ko(Error('illisible'));r.readAsDataURL(b)});
 /* Le lecteur tourne sur le PC de l'agence (dossier lecteur/) et utilise l'abonnement Claude du gérant. */
-const LECTEUR='http://localhost:47821/lire';
-const ERREURS={absent:"Claude Code n'est pas installé sur ce PC. Relancez l'installation du lecteur.",connexion:"Claude n'est plus connecté sur ce PC. Relancez l'installation du lecteur pour vous reconnecter.",
+const LECTEUR='http://localhost:47821/';
+const MOBILE=/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
+const ECHEC='La lecture des photos a échoué. Réessayez, ou créez un contrat vide.';
+const ERREURS={absent:"Claude Code n'est pas installé sur le PC de l'agence. Relancez-y l'installation du lecteur.",connexion:"Claude n'est plus connecté sur le PC de l'agence. Relancez-y l'installation du lecteur pour vous reconnecter.",
  limite:"La limite de l'abonnement Claude est atteinte. Réessayez plus tard, ou créez un contrat vide.",taille:'Photos trop lourdes. Envoyez-en moins à la fois.'};
 const souci=m=>Object.assign(Error(m),{code:'lecteur'});
-async function lireDocuments(photos){let r,o;
- try{r=await fetch(LECTEUR,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photos}),signal:AbortSignal.timeout(150000)})}
- catch{throw souci("Le lecteur ne répond pas. Ce bouton fonctionne seulement sur le PC de l'agence où il est installé.")}
- o=await r.json().catch(()=>({}));
- if(!r.ok)throw souci(ERREURS[o.erreur]||'La lecture des photos a échoué. Réessayez, ou créez un contrat vide.');
- let lu;try{lu=JSON.parse(/\{[\s\S]*\}/.exec(o.texte)[0])}catch{throw souci('La lecture des photos a échoué. Réessayez, ou créez un contrat vide.')}
+const local=(chemin,json)=>fetch(LECTEUR+chemin,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(json),signal:AbortSignal.timeout(150000)});
+/* Depuis un téléphone ou un autre PC, la demande passe par le site ; le PC de l'agence vient la chercher. */
+async function parLeSite(photos,arret){
+ if(photos.reduce((n,p)=>n+p.length,0)>2900000)throw souci(ERREURS.taille);
+ const{id}=await api('lecture',{json:{photos}}),debut=Date.now();
+ while(!arret()){
+  await new Promise(r=>setTimeout(r,2000));
+  let s;try{s=await api('lecture',{id})}catch(x){if(x.code===401)throw x}
+  const duree=Date.now()-debut;
+  if(s?.etat==='fait')return s;
+  if(s?.etat==='perdu')throw souci(ECHEC);
+  if(s?.etat==='attente'&&duree>40000)throw souci("Le PC de l'agence ne répond pas. Vérifiez qu'il est allumé, connecté à Internet et relié au site (sur ce PC : même bouton, puis « Relier ce PC aux téléphones »).");
+  if(duree>180000)throw souci(ECHEC);
+ }
+ return{}}
+async function lireDocuments(photos,arret){let r,o;
+ if(!MOBILE)try{r=await local('lire',{photos})}catch{}
+ o=r?await r.json().catch(()=>({})):await parLeSite(photos,arret);
+ if(arret())return{};
+ if(!o.texte)throw souci(ERREURS[o.erreur]||ECHEC);
+ let lu;try{lu=JSON.parse(/\{[\s\S]*\}/.exec(o.texte)[0])}catch{throw souci(ECHEC)}
  const D={},t=v=>typeof v==='string'?v.replace(/\s+/g,' ').trim():'',remarque=t(lu.remarque).slice(0,200);
  for(const k of IDENTITE){const v=t(lu[k]);if(v&&(F[k].t!=='date'||dateValide(v)))D[k]=v.slice(0,F[k].max||60)}
  if(!Object.keys(D).length)throw souci('Aucune information lisible sur ces photos. '+(remarque||'Reprenez-les de plus près, sans reflet.'));
  return{D,remarque}}
 function depuisPiece(){
- let ph=[],ferme=false;
+ let ph=[],ferme=false,prepare=0;
  const g=el('div',{class:'photos'}),st=el('p',{role:'status'}),garder=el('input',{type:'checkbox',checked:true});
  const dit=(t,bad)=>{st.textContent=t;st.className=bad?'err':''};
  const creer=el('button',{class:'btn main',type:'button',text:'Créer le contrat',disabled:true,onclick:lancer});
- const dessine=()=>{creer.disabled=!ph.length;g.replaceChildren(...ph.map(p=>el('figure',{},el('img',{src:p.url,alt:'Photo du document'}),
+ const dessine=()=>{creer.disabled=!ph.length||prepare>0;g.replaceChildren(...ph.map(p=>el('figure',{},el('img',{src:p.url,alt:'Photo du document'}),
   el('button',{type:'button',class:'lienbtn',text:'Retirer la photo',onclick:()=>{if(occupe)return;URL.revokeObjectURL(p.url);ph=ph.filter(x=>x!==p);dessine()}}))))};
- async function ajouter(e){const l=[...e.target.files];e.target.value='';if(occupe)return;dit('');
+ async function ajouter(e){const l=[...e.target.files];e.target.value='';if(occupe)return;dit('');prepare++;creer.disabled=true;
   for(const f of l){if(ph.length>=MAX_LECTURE){dit(`${MAX_LECTURE} photos au maximum.`,true);break}
-   try{const blob=await reduire(f);ph.push({id:idAlea(),blob,url:URL.createObjectURL(blob)});dessine()}catch{dit(`Le fichier « ${f.name} » n'est pas une photo lisible.`,true)}}}
- async function lancer(){if(occupe||!ph.length)return;occupe=true;creer.disabled=true;dit('Lecture des photos, quelques secondes…');
+   try{const blob=await reduire(f);ph.push({id:idAlea(),blob,url:URL.createObjectURL(blob)});dessine()}catch{dit(`Le fichier « ${f.name} » n'est pas une photo lisible.`,true)}}
+  prepare--;dessine()}
+ async function lancer(){if(occupe||prepare||!ph.length)return;occupe=true;creer.disabled=true;dit('Lecture des photos, quelques secondes…');
   try{
-   const{D,remarque}=await lireDocuments(await Promise.all(ph.map(p=>base64(p.blob))));
+   const{D,remarque}=await lireDocuments(await Promise.all(ph.map(p=>base64(p.blob))),()=>ferme);
    if(ferme)return;
    dit('Création du contrat…');
    const d=await api('creer',{json:{D}});let texte='Champs remplis à partir des photos : vérifiez-les avec les documents, puis complétez les champs restés vides.'+(remarque?` À noter : ${remarque}`:'');
@@ -97,12 +115,21 @@ function depuisPiece(){
   }catch(x){console.error(x);if(x.code===401){fermer();connexion();dire(x.message,true)}
    else dit(x.code||x.message?.startsWith('Connexion')?x.message:"L'opération a échoué. Réessayez.",true)}
   finally{occupe=false;creer.disabled=!ph.length}}
+ /* À faire une fois sur le PC de l'agence : le lecteur reçoit un accès limité aux photos à lire. */
+ async function relier(){if(occupe)return;occupe=true;dit('Liaison en cours…');
+  try{const{jeton}=await api('lecteur');let r;
+   try{r=await local('associer',{jeton})}catch{throw souci("Le lecteur ne répond pas sur ce PC. Installez-le ou relancez son installation.")}
+   if(!r.ok)throw souci(r.status===404?"Le lecteur de ce PC est trop ancien. Relancez son installation.":'La liaison a échoué. Réessayez.');
+   dit('Ce PC est relié : les photos envoyées depuis un téléphone seront lues ici tant qu’il est allumé.');
+  }catch(x){console.error(x);if(x.code===401){fermer();connexion();dire(x.message,true)}else dit(x.message,true)}
+  finally{occupe=false}}
  const depot=(t,a)=>el('label',{class:'btn depot'},t,el('input',{type:'file',accept:'image/*',onchange:ajouter,...a}));
  dialogue('Créer un contrat depuis un document',el('p',{text:`Ajoutez le permis et la pièce d’identité, recto et verso (${MAX_LECTURE} photos au maximum), bien nets et sans reflet.`}),
   el('div',{class:'row'},depot('Prendre une photo',{capture:'environment'}),depot('Choisir des photos',{multiple:true})),g,
   el('label',{class:'chk'},garder,'Joindre ces photos au contrat'),
   el('p',{class:'note',text:'Les photos sont envoyées à Claude (Anthropic) pour être lues.'}),st,
-  el('div',{class:'row'},creer,el('button',{class:'btn',type:'button',text:'Annuler',onclick:fermer})))
+  el('div',{class:'row'},creer,el('button',{class:'btn',type:'button',text:'Annuler',onclick:fermer})),
+  MOBILE?null:el('p',{class:'note'},'Ce PC a le lecteur installé ? ',el('button',{type:'button',class:'lienbtn',text:'Relier ce PC aux téléphones',onclick:relier})))
   .addEventListener('close',()=>{ferme=true;ph.forEach(p=>URL.revokeObjectURL(p.url))},{once:true});}
 $('piece').addEventListener('click',depuisPiece);
 
