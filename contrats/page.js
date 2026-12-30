@@ -1,4 +1,4 @@
-import {F,SIG,PAGES,GROUPES,TOUTES,JAUGE,MARK,MAX_PHOTOS,nettoyer,nettoyerPhotos,totaux as calculer,txt as texte,eur,estAgence,verrouille} from './champs.js';
+import {F,SIG,PAGES,GROUPES,TOUTES,JAUGE,MARK,MAX_PHOTOS,nettoyer,nettoyerPhotos,CLES_VEHICULE,versContrat,immatSimple,totaux as calculer,txt as texte,eur,estAgence,verrouille} from './champs.js';
 import {fabriquer,modele,ansi,nomFichier,telecharger,PDFLib} from './pdf.js';
 import {$,el,api,reduire,idAlea,CLE_LECTURE} from './commun.js';
 
@@ -11,7 +11,7 @@ if(location.hash==='#agence')location.replace('admin.html');
 const LIES={eModele:()=>[D.marque,D.modele].filter(Boolean).join(' '),eImmat:()=>D.immat,eClient:()=>D.nom,eContrat:()=>D.reservation||D.voucher,eAgence:()=>'LONS LE SAUNIER',eFranchise:()=>D.franchise,eKm:()=>D.depKm,eDate:()=>D.depDate,eHeure:()=>D.depHeure};
 const CAR=[18,120,559,244];
 const SCHEMA=new URL('schema.png',import.meta.url).href;
-let D={},photos=[],dossier=null,tab='contrat',outil='raye',occupe=false,modifie=false;
+let D={},photos=[],flotte=[],dossier=null,tab='contrat',outil='raye',occupe=false,modifie=false;
 /* photos : {id,cat,legende,blob?,url?} ; blob est présent tant que la photo n'est pas envoyée. */
 const totaux=()=>calculer(D),txt=k=>texte(D,k);
 const fige=g=>CLIENT&&!!dossier&&verrouille(dossier.D,g);
@@ -103,6 +103,24 @@ function blocPhotos(cat){
  w.append(g,el('div',{class:'row'},el('label',{class:'btn depot'},'Prendre une photo',el('input',{type:'file',accept:'image/*',capture:'environment',onchange:ajouter})),
   el('label',{class:'btn depot'},'Choisir des photos',el('input',{type:'file',accept:'image/*',multiple:true,'data-cat':cat,onchange:ajouter}))),st);return w;}
 
+/* ---- Véhicule choisi dans la flotte (agence) ---- */
+const vehiculeActuel=()=>flotte.find(v=>immatSimple(v.immat)===immatSimple(D.immat));
+function choisirVehicule(v){
+ const neuf=versContrat(v),ancien=versContrat(vehiculeActuel()||{}),lies=['eModele','eImmat','eFranchise','eKm'].filter(k=>D[k]&&D[k]===LIES[k]());
+ dire('');
+ for(const k of CLES_VEHICULE){
+  if(neuf[k])set(k,neuf[k]);
+  /* Rien de l'ancien véhicule ne doit rester. */
+  else if(D[k]&&(['marque','modele','immat','categorie'].includes(k)||D[k]===ancien[k]))set(k,'');}
+ for(const k of lies)set(k,LIES[k]()||'');
+ const m=$('msg').textContent;render();dire(m||'Champs du véhicule remplis. Vérifiez le kilométrage.',!!m);$('vehicule')?.focus();}
+function choixVehicule(){
+ if(!flotte.length)return el('p',{class:'note'},'Enregistrez vos véhicules dans ',el('a',{href:'flotte.html',text:'Ma flotte de véhicules'}),' pour remplir cette partie en un choix.');
+ const s=el('select',{id:'vehicule',onchange:e=>{const v=flotte.find(v=>v.id===e.target.value);if(v)choisirVehicule(v)}},el('option',{value:'',text:'Choisir un véhicule'}),
+  ...[...flotte].sort((a,b)=>`${a.marque} ${a.modele}`.localeCompare(`${b.marque} ${b.modele}`,'fr')).map(v=>el('option',{value:v.id,text:`${v.marque} ${v.modele}, ${v.immat}${v.etat==='Indisponible'?' (indisponible)':''}`})));
+ s.value=vehiculeActuel()?.id||'';
+ return el('div',{class:'f',style:'margin-top:12px'},el('label',{for:'vehicule',text:'Véhicule de la flotte'}),s);}
+
 const groupe=s=>tab==='contrat'?'contrat':s.ret?'retour':'depart';
 function render(){
  for(const p in PAGES)$('t-'+p).setAttribute('aria-selected',p===tab);
@@ -126,6 +144,7 @@ function render(){
 function remplir(sec,s,edit,lus){
  if(s.car)sec.append(voiture());
  if(lus.length)sec.append(el('dl',{},...lus.flatMap(k=>[el('dt',{text:F[k].l}),el('dd',{text:txt(k)})])));
+ if(AGENCE&&(s.f||[]).includes('immat'))sec.append(choixVehicule());
  if(edit.length)sec.append(el('div',{class:'grid'},...edit.map(champ)));
  if(s.total)sec.append(totalBloc());
  if(s.p)sec.append(blocPhotos(s.p));
@@ -186,7 +205,7 @@ $('envoyer').textContent=AGENCE?'Enregistrer':"Envoyer à l'agence";
 $('info').textContent=ref?"Vos informations, vos photos et votre signature sont transmises à AUTO REPAR pour gérer la location.":"Le PDF est créé sur votre appareil et n'est envoyé à personne : transmettez-le à l'agence.";
 let brouillon=null;try{brouillon=JSON.parse(sessionStorage.getItem(CLE))}catch(e){}
 try{
- if(ref){dire('Chargement du dossier…');recevoir(await api('dossier',acces))}
+ if(ref){dire('Chargement du dossier…');const f=AGENCE?api('flotte').catch(()=>[]):[];recevoir(await api('dossier',acces));flotte=await f}
  if(brouillon?.D&&brouillon.rev===dossier?.rev){const n=nettoyer(brouillon.D,TOUTES.filter(k=>!(lecture(k)&&F[k]||Object.keys(GROUPES).some(g=>fige(g)&&GROUPES[g].includes(k)))));D={...D,...n};modifie=true}
  $('corps').hidden=false;render();
  if(AGENCE){let m=null;try{m=JSON.parse(sessionStorage.getItem(CLE_LECTURE));sessionStorage.removeItem(CLE_LECTURE)}catch(e){}

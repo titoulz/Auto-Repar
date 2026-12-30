@@ -114,6 +114,37 @@ export const IDENTITE=['nom','naisDate','naisLieu','adresse','permis','permisLe'
 export const MAX_LECTURE=4;
 export const dateValide=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !isNaN(d)&&d.toISOString().startsWith(v)};
 
+/* Fiche d'un véhicule de la flotte. c : champ du contrat qu'elle remplit ; d : valeur par défaut. */
+export const VEHICULE={
+ marque:{l:'Marque',req:1,w:2,c:'marque'},
+ modele:{l:'Modèle',req:1,w:2,c:'modele'},
+ immat:{l:'Immatriculation',req:1,w:2,max:15,c:'immat'},
+ categorie:{l:'Catégorie',w:2,c:'categorie'},
+ carburant:{l:'Carburant',t:'select',o:['Diesel','Essence','Hybride','Électrique'],w:2,c:'eType'},
+ km:{l:'Kilométrage',t:'num',w:2,c:'depKm'},
+ franchise:{l:'Franchise (€)',t:'eur',w:3,c:'franchise'},
+ depot:{l:'Dépôt de garantie (€)',t:'eur',w:3,c:'depot'},
+ kmInclus:{l:'Km inclus',w:3,c:'kmInclus'},
+ kmPrix:{l:'Km sup. : prix HT (€)',t:'eur',w:3,c:'kmPrix'},
+ gps:{l:'GPS',t:'select',o:['Oui','Non'],w:2,c:'eGps'},
+ roue:{l:'Roue de secours',t:'select',o:['Oui','Non'],w:2,c:'eRoue'},
+ kit:{l:'Kit sécurité',t:'select',o:['Oui','Non'],w:2,c:'eKit'},
+ autres:{l:'Autres équipements fournis',max:70,c:'eAutres'},
+ etat:{l:'État',t:'select',o:['Disponible','Indisponible'],d:'Disponible',w:3},
+ notes:{l:'Notes internes (jamais visibles du client)',t:'area',max:700}
+};
+export const MAX_PHOTOS_VEHICULE=8;
+export const CLES_VEHICULE=Object.values(VEHICULE).flatMap(f=>f.c||[]);
+export const immatSimple=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+export function nettoyerVehicule(o){const V={};
+ for(const k in VEHICULE){const f=VEHICULE[k],v=o&&Object.hasOwn(o,k)&&typeof o[k]==='string'?o[k].trim().slice(0,f.max||60):'';if(!v)continue;
+  if(f.o?!f.o.includes(v):(f.t==='num'||f.t==='eur')&&!/^\d+([.,]\d+)?$/.test(v.replace(/[\s\u202f\u00a0]/g,'')))continue;
+  V[k]=v}
+ if(V.immat)V.immat=V.immat.toUpperCase().replace(/^([A-Z]{2})[\s-]*(\d{3})[\s-]*([A-Z]{2})$/,'$1-$2-$3');
+ return V}
+/* Champs du contrat remplis par une fiche. Le contrat ne propose que Diesel et Essence. */
+export function versContrat(V){const D={};for(const k in VEHICULE){const c=VEHICULE[k].c;if(c&&V[k]&&(!F[c].o||F[c].o.includes(V[k])))D[c]=V[k]}return D}
+
 /* Trois parties se signent et se verrouillent séparément. */
 const cles=p=>PAGES[p].flatMap(s=>[...(s.f||[]),...(s.s||[])]);
 export const GROUPES={

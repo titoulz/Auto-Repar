@@ -2,10 +2,11 @@
    Trois accès : l'agence (cookie de session), le client (en-tête X-Dossier, limité à son dossier)
    et le PC qui lit les photos (en-tête X-Lecteur, limité aux actions travail et resultat). */
 import { randomBytes } from 'node:crypto';
-import { GROUPES, IDENTITE, SIG, estAgence, nettoyer, nettoyerPhotos, statut, totaux, verrouille, MAX_PHOTOS, MAX_LECTURE } from '../contrats/champs.js';
+import { CLES_VEHICULE, GROUPES, IDENTITE, SIG, estAgence, nettoyer, nettoyerPhotos, nettoyerVehicule, statut, totaux, verrouille, MAX_PHOTOS, MAX_LECTURE } from '../contrats/champs.js';
 import { lire, ecrire, ecrirePhoto, lirePhoto, cheminPhoto, supprimer, lister } from './_lib/stockage.js';
 import * as acces from './_lib/acces.js';
 import * as lecture from './_lib/lecture.js';
+import * as flotte from './_lib/flotte.js';
 
 const ID = /^[a-f0-9]{16}$/;
 const PHOTO_MAX = 2_000_000;
@@ -54,6 +55,13 @@ async function corps(req) {
   try { return JSON.parse(t); } catch { throw new Refus(400, 'Données illisibles.'); }
 }
 
+async function jpeg(req) {
+  const o = Buffer.from(await req.arrayBuffer());
+  if (o.length > PHOTO_MAX) throw new Refus(413, 'Photo trop lourde.');
+  if (o.length < 4 || o[0] !== 0xff || o[1] !== 0xd8 || o[2] !== 0xff) throw new Refus(415, 'Seules les photos JPEG sont acceptées.');
+  return o;
+}
+
 /* Le client ne modifie ni les champs de l'agence, ni une partie qu'il a déjà signée. */
 function fusionClient(avant, recu, photosRecues) {
   const D = { ...avant.D };
@@ -87,13 +95,14 @@ async function enregistrer(id, agence, b) {
   await indexer(d);
   const gardees = new Set(d.photos.map(p => p.id));
   await supprimer(avant.photos.filter(p => !gardees.has(p.id)).map(p => cheminPhoto(id, p.id)));
+  if (agence) await flotte.suivreKm(avant.D, d.D).catch(console.error);
   return d;
 }
 
 const vue = d => ({ id: d.id, rev: d.rev, D: d.D, photos: d.photos, signe: d.signe, clos: !!d.clos, statut: statut(d) });
 
 async function traiter(req) {
-  const url = new URL(req.url, 'http://local'), action = url.searchParams.get('action'), post = req.method === 'POST';
+  const url = new URL(req.url, 'http://local'), action = url.searchParams.get('action') || '', post = req.method === 'POST';
   if (post) {
     const o = req.headers.get('origin');
     if (o && new URL(o).host !== (req.headers.get('x-forwarded-host') || req.headers.get('host'))) throw new Refus(403, 'Origine refusée.');
@@ -144,6 +153,14 @@ async function traiter(req) {
       return new Response(s, { headers: { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' } });
     }
     if (agence && action === 'liste') return reponse((await lire('index.json'))?.valeur ?? await reconstruire());
+    if (agence && action === 'flotte') return reponse(await flotte.vehicules());
+    if (agence && action === 'vehiculePhoto') {
+      const p = url.searchParams.get('photo');
+      const s = ID.test(id || '') && ID.test(p || '') ? await flotte.photo(id, p) : null;
+      if (!s) throw new Refus(404, 'Photo introuvable.');
+      /* Une photo ne change jamais : le navigateur la garde, pour économiser les lectures du stockage. */
+      return new Response(s, { headers: { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=2592000, immutable' } });
+    }
     if (agence && action === 'lecteur') return reponse({ jeton: await acces.jetonLecteur() });
     if (agence && action === 'lecture') {
       if (!ID.test(id || '')) throw new Refus(404, 'Demande inconnue.');
@@ -158,13 +175,25 @@ async function traiter(req) {
     const { valeur: d } = await ouvrir(id), p = url.searchParams.get('photo');
     if (!ID.test(p || '')) throw new Refus(400, 'Photo refusée.');
     if (!agence && Object.keys(GROUPES).every(g => verrouille(d.D, g))) throw new Refus(403, 'Ce dossier est déjà signé.');
-    const o = Buffer.from(await req.arrayBuffer());
-    if (o.length > PHOTO_MAX) throw new Refus(413, 'Photo trop lourde.');
-    if (o.length < 4 || o[0] !== 0xff || o[1] !== 0xd8 || o[2] !== 0xff) throw new Refus(415, 'Seules les photos JPEG sont acceptées.');
-    await ecrirePhoto(id, p, o);
+    await ecrirePhoto(id, p, await jpeg(req));
     return reponse({ ok: true });
   }
   if (!agence) throw new Refus(403, 'Action refusée.');
+  if (action.startsWith('vehicule') && !ID.test(id || '')) throw new Refus(400, 'Véhicule inconnu.');
+  if (action === 'vehicule') {
+    const b = await corps(req), V = nettoyerVehicule(b?.V);
+    if (!V.marque || !V.modele || !V.immat) throw new Refus(400, "Indiquez la marque, le modèle et l'immatriculation.");
+    const v = await flotte.enregistrer(id, b);
+    if (!v) throw new Refus(409, 'Un autre véhicule a déjà cette immatriculation. Rechargez la page.');
+    return reponse(v);
+  }
+  if (action === 'vehiculePhoto') {
+    const p = url.searchParams.get('photo');
+    if (!ID.test(p || '')) throw new Refus(400, 'Photo refusée.');
+    await flotte.ajouterPhoto(id, p, await jpeg(req));
+    return reponse({ ok: true });
+  }
+  if (action === 'vehiculeSupprimer') { await flotte.retirer(id); return reponse({ ok: true }); }
   if (action === 'lecture') {
     const b = await corps(req);
     if (!lecture.valides(b?.photos, MAX_LECTURE)) throw new Refus(400, 'Photos refusées.');
@@ -172,7 +201,7 @@ async function traiter(req) {
   }
   if (action === 'creer') {
     const b = await corps(req), maintenant = new Date().toISOString();
-    const d = { id: randomBytes(8).toString('hex'), rev: 1, cree: maintenant, maj: maintenant, D: { avenant: 'Non', ...nettoyer(b?.D, IDENTITE) }, photos: [], signe: {} };
+    const d = { id: randomBytes(8).toString('hex'), rev: 1, cree: maintenant, maj: maintenant, D: { avenant: 'Non', ...nettoyer(b?.D, [...IDENTITE, ...CLES_VEHICULE]) }, photos: [], signe: {} };
     if (!await ecrire(chemin(d.id), d)) throw new Error('identifiant déjà pris');
     await indexer(d);
     return reponse(vue(d));

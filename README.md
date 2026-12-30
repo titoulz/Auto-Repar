@@ -19,7 +19,8 @@ depannage-<ville>.html        pages villes (SEO) : lons-le-saunier, dole, champa
 contrats.html                 contrat de location + état descriptif à remplir (noindex, hors sitemap)
                               sans lien : PDF à télécharger ; #t=… : client d'un dossier ; #dossier=… : agence
 admin.html                    administration des contrats (mot de passe)
-contrats/                     scripts, style et PDF vierges de ces deux pages
+flotte.html                   flotte de véhicules (même accès) : ses fiches remplissent les contrats
+contrats/                     scripts, style et PDF vierges de ces trois pages
 api/dossiers.js               API des dossiers (fonction Vercel), stockage Vercel Blob privé
 css/base.css                  structure commune, responsive, composants
 css/theme.css                 couleurs, polices et mise en page du style Atelier
