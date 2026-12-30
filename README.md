@@ -41,7 +41,7 @@ mais visibles, à garder ; une page sans aucun lien serait vue comme une page sa
 
 ## Contrats : configuration Vercel
 
-1. Storage > Create > Blob, accès **Private**, région Paris (cdg1), relié au projet.
+1. Storage : Blob `auto-repar-contrats`, accès **Private**, région Paris (cdg1), relié à Production et Preview (créé le 30/12/2026).
 2. Settings > Environment Variables : `ADMIN_PASSWORD`, 12 caractères au moins.
 3. Redéployer.
 
