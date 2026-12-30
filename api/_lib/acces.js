@@ -6,6 +6,9 @@ const DUREE = 12 * 3600;
 export const MDP_MIN = 12;
 const motDePasse = () => process.env.ADMIN_PASSWORD || '';
 export const configure = () => motDePasse().length >= MDP_MIN;
+export const pourquoi = () => motDePasse()
+  ? `Le mot de passe ADMIN_PASSWORD doit avoir au moins ${MDP_MIN} caractères.`
+  : "L'espace d'administration n'est pas encore configuré : il manque ADMIN_PASSWORD.";
 
 let secret;
 async function cle() {

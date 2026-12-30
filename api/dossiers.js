@@ -97,7 +97,7 @@ async function traiter(req) {
     if (o && new URL(o).host !== (req.headers.get('x-forwarded-host') || req.headers.get('host'))) throw new Refus(403, 'Origine refusée.');
   }
   if (post && action === 'connexion') {
-    if (!acces.configure()) throw new Refus(503, "L'espace d'administration n'est pas encore configuré.");
+    if (!acces.configure()) throw new Refus(503, acces.pourquoi());
     const b = await corps(req);
     if (!acces.bonMotDePasse(b?.motDePasse)) {
       await new Promise(r => setTimeout(r, 1000));
@@ -113,7 +113,7 @@ async function traiter(req) {
     id = await acces.dossierDuJeton(req);
     if (!id) throw new Refus(403, "Ce lien n'est pas valable. Demandez-en un nouveau à l'agence.");
   } else {
-    if (!acces.configure()) throw new Refus(503, "L'espace d'administration n'est pas encore configuré.");
+    if (!acces.configure()) throw new Refus(503, acces.pourquoi());
     if (!await acces.estConnecte(req)) throw new Refus(401, 'Connectez-vous.');
     agence = true;
   }
