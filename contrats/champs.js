@@ -109,6 +109,11 @@ export const JAUGE=['0','1/8','1/4','3/8','1/2','5/8','3/4','7/8','1'];
 export const MARK={raye:'Rayé',enfonce:'Enfoncé',casse:'Cassé',brule:'Brûlé'};
 export const MAX_PHOTOS=20;
 
+/* Champs que l'on peut lire sur un permis ou une pièce d'identité. */
+export const IDENTITE=['nom','naisDate','naisLieu','adresse','permis','permisLe','permisA','cni','cniLe','cniA'];
+export const MAX_LECTURE=4;
+export const dateValide=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !isNaN(d)&&d.toISOString().startsWith(v)};
+
 /* Trois parties se signent et se verrouillent séparément. */
 const cles=p=>PAGES[p].flatMap(s=>[...(s.f||[]),...(s.s||[])]);
 export const GROUPES={

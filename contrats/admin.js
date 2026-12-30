@@ -1,6 +1,6 @@
-import {STATUTS,dateFr,eur} from './champs.js';
+import {F,IDENTITE,STATUTS,MAX_LECTURE,dateFr,dateValide,eur} from './champs.js';
 import {fabriquer,nomFichier,telecharger} from './pdf.js';
-import {$,el,api} from './commun.js';
+import {$,el,api,reduire,idAlea,CLE_LECTURE} from './commun.js';
 
 let L=[],occupe=false;
 const dire=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':''};
@@ -54,6 +54,58 @@ $('zip').addEventListener('click',()=>agir('Préparation…',async()=>{const l=c
  telecharger(await new Promise((ok,ko)=>zip(z,{level:0},(e,b)=>e?ko(e):ok(b))),`contrats-${jour()}.zip`,'application/zip');dire('PDF téléchargés.')}));
 
 $('nouveau').addEventListener('click',()=>agir('Création…',async()=>{location.href='contrats.html#dossier='+(await api('creer',{json:{}})).id}));
+
+/* ---- Contrat prérempli à partir de photos du permis ou de la pièce d'identité ---- */
+const base64=b=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>ko(Error('illisible'));r.readAsDataURL(b)});
+/* Le lecteur tourne sur le PC de l'agence (dossier lecteur/) et utilise l'abonnement Claude du gérant. */
+const LECTEUR='http://localhost:47821/lire';
+const ERREURS={absent:"Claude Code n'est pas installé sur ce PC. Relancez l'installation du lecteur.",connexion:"Claude n'est plus connecté sur ce PC. Relancez l'installation du lecteur pour vous reconnecter.",
+ limite:"La limite de l'abonnement Claude est atteinte. Réessayez plus tard, ou créez un contrat vide.",taille:'Photos trop lourdes. Envoyez-en moins à la fois.'};
+const souci=m=>Object.assign(Error(m),{code:'lecteur'});
+async function lireDocuments(photos){let r,o;
+ try{r=await fetch(LECTEUR,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photos}),signal:AbortSignal.timeout(150000)})}
+ catch{throw souci("Le lecteur ne répond pas. Ce bouton fonctionne seulement sur le PC de l'agence où il est installé.")}
+ o=await r.json().catch(()=>({}));
+ if(!r.ok)throw souci(ERREURS[o.erreur]||'La lecture des photos a échoué. Réessayez, ou créez un contrat vide.');
+ let lu;try{lu=JSON.parse(/\{[\s\S]*\}/.exec(o.texte)[0])}catch{throw souci('La lecture des photos a échoué. Réessayez, ou créez un contrat vide.')}
+ const D={},t=v=>typeof v==='string'?v.replace(/\s+/g,' ').trim():'',remarque=t(lu.remarque).slice(0,200);
+ for(const k of IDENTITE){const v=t(lu[k]);if(v&&(F[k].t!=='date'||dateValide(v)))D[k]=v.slice(0,F[k].max||60)}
+ if(!Object.keys(D).length)throw souci('Aucune information lisible sur ces photos. '+(remarque||'Reprenez-les de plus près, sans reflet.'));
+ return{D,remarque}}
+function depuisPiece(){
+ let ph=[],ferme=false;
+ const g=el('div',{class:'photos'}),st=el('p',{role:'status'}),garder=el('input',{type:'checkbox',checked:true});
+ const dit=(t,bad)=>{st.textContent=t;st.className=bad?'err':''};
+ const creer=el('button',{class:'btn main',type:'button',text:'Créer le contrat',disabled:true,onclick:lancer});
+ const dessine=()=>{creer.disabled=!ph.length;g.replaceChildren(...ph.map(p=>el('figure',{},el('img',{src:p.url,alt:'Photo du document'}),
+  el('button',{type:'button',class:'lienbtn',text:'Retirer la photo',onclick:()=>{if(occupe)return;URL.revokeObjectURL(p.url);ph=ph.filter(x=>x!==p);dessine()}}))))};
+ async function ajouter(e){const l=[...e.target.files];e.target.value='';if(occupe)return;dit('');
+  for(const f of l){if(ph.length>=MAX_LECTURE){dit(`${MAX_LECTURE} photos au maximum.`,true);break}
+   try{const blob=await reduire(f);ph.push({id:idAlea(),blob,url:URL.createObjectURL(blob)});dessine()}catch{dit(`Le fichier « ${f.name} » n'est pas une photo lisible.`,true)}}}
+ async function lancer(){if(occupe||!ph.length)return;occupe=true;creer.disabled=true;dit('Lecture des photos, quelques secondes…');
+  try{
+   const{D,remarque}=await lireDocuments(await Promise.all(ph.map(p=>base64(p.blob))));
+   if(ferme)return;
+   dit('Création du contrat…');
+   const d=await api('creer',{json:{D}});let texte='Champs remplis à partir des photos : vérifiez-les avec les documents, puis complétez les champs restés vides.'+(remarque?` À noter : ${remarque}`:'');
+   if(garder.checked)try{
+    for(const p of ph)await api('photo',{id:d.id,photo:p.id,octets:p.blob});
+    await api('enregistrer',{id:d.id,json:{rev:d.rev,D:d.D,photos:ph.map(p=>({id:p.id,cat:'contrat',legende:''}))}});
+   }catch(x){console.error(x);texte+=" Les photos n'ont pas pu être jointes : ajoutez-les plus bas."}
+   try{sessionStorage.setItem(CLE_LECTURE,JSON.stringify({id:d.id,texte}))}catch(e){}
+   location.href='contrats.html#dossier='+d.id;
+  }catch(x){console.error(x);if(x.code===401){fermer();connexion();dire(x.message,true)}
+   else dit(x.code||x.message?.startsWith('Connexion')?x.message:"L'opération a échoué. Réessayez.",true)}
+  finally{occupe=false;creer.disabled=!ph.length}}
+ const depot=(t,a)=>el('label',{class:'btn depot'},t,el('input',{type:'file',accept:'image/*',onchange:ajouter,...a}));
+ dialogue('Créer un contrat depuis un document',el('p',{text:`Ajoutez le permis et la pièce d’identité, recto et verso (${MAX_LECTURE} photos au maximum), bien nets et sans reflet.`}),
+  el('div',{class:'row'},depot('Prendre une photo',{capture:'environment'}),depot('Choisir des photos',{multiple:true})),g,
+  el('label',{class:'chk'},garder,'Joindre ces photos au contrat'),
+  el('p',{class:'note',text:'Les photos sont envoyées à Claude (Anthropic) pour être lues.'}),st,
+  el('div',{class:'row'},creer,el('button',{class:'btn',type:'button',text:'Annuler',onclick:fermer})))
+  .addEventListener('close',()=>{ferme=true;ph.forEach(p=>URL.revokeObjectURL(p.url))},{once:true});}
+$('piece').addEventListener('click',depuisPiece);
+
 $('sortir').addEventListener('click',()=>agir('',async()=>{await api('deconnexion',{json:{}});L=[];connexion()}));
 $('q').addEventListener('input',render);
 $('filtre').append(...[['tous','Tous'],['actifs','Non terminés'],...Object.entries(STATUTS)].map(([v,t])=>el('option',{value:v,text:t})));

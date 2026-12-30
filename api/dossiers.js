@@ -1,7 +1,7 @@
 /* API des dossiers de location. Une seule fonction, l'action est dans ?action=…
    Deux accès : l'agence (cookie de session) et le client (en-tête X-Dossier, limité à son dossier). */
 import { randomBytes } from 'node:crypto';
-import { GROUPES, SIG, estAgence, nettoyer, nettoyerPhotos, statut, totaux, verrouille, MAX_PHOTOS } from '../contrats/champs.js';
+import { GROUPES, IDENTITE, SIG, estAgence, nettoyer, nettoyerPhotos, statut, totaux, verrouille, MAX_PHOTOS } from '../contrats/champs.js';
 import { lire, ecrire, ecrirePhoto, lirePhoto, cheminPhoto, supprimer, lister } from './_lib/stockage.js';
 import * as acces from './_lib/acces.js';
 
@@ -144,8 +144,8 @@ async function traiter(req) {
   }
   if (!agence) throw new Refus(403, 'Action refusée.');
   if (action === 'creer') {
-    const maintenant = new Date().toISOString();
-    const d = { id: randomBytes(8).toString('hex'), rev: 1, cree: maintenant, maj: maintenant, D: { avenant: 'Non' }, photos: [], signe: {} };
+    const b = await corps(req), maintenant = new Date().toISOString();
+    const d = { id: randomBytes(8).toString('hex'), rev: 1, cree: maintenant, maj: maintenant, D: { avenant: 'Non', ...nettoyer(b?.D, IDENTITE) }, photos: [], signe: {} };
     if (!await ecrire(chemin(d.id), d)) throw new Error('identifiant déjà pris');
     await indexer(d);
     return reponse(vue(d));

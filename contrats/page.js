@@ -1,6 +1,6 @@
 import {F,SIG,PAGES,GROUPES,TOUTES,JAUGE,MARK,MAX_PHOTOS,nettoyer,nettoyerPhotos,totaux as calculer,txt as texte,eur,estAgence,verrouille} from './champs.js';
 import {fabriquer,modele,ansi,nomFichier,telecharger,PDFLib} from './pdf.js';
-import {$,el,api} from './commun.js';
+import {$,el,api,reduire,idAlea,CLE_LECTURE} from './commun.js';
 
 /* Trois usages : #dossier=<id> pour l'agence connectée, #t=<jeton> pour le client d'un dossier,
    rien pour remplir et télécharger un PDF sans l'envoyer. */
@@ -87,12 +87,6 @@ function voiture(){
  dessine();w.append(r,el('div',{class:'car'},s));return w;}
 
 /* ---- Photos ---- */
-function reduire(fichier){return new Promise((ok,ko)=>{const u=URL.createObjectURL(fichier),im=new Image();
- im.onerror=()=>{URL.revokeObjectURL(u);ko(Error('illisible'))};
- im.onload=()=>{const r=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*r);c.height=Math.round(im.naturalHeight*r);
-  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
-  c.toBlob(b=>b?ok(b):ko(Error('illisible')),'image/jpeg',.75)};im.src=u})}
-const idAlea=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,'0')).join('');
 async function chargerPhoto(p){if(!p.data)p.data=p.blob||await api('photo',{...acces,photo:p.id});return p.data}
 const urlPhoto=async p=>p.url||(p.url=URL.createObjectURL(await chargerPhoto(p)));
 function blocPhotos(cat){
@@ -195,4 +189,6 @@ try{
  if(ref){dire('Chargement du dossier…');recevoir(await api('dossier',acces))}
  if(brouillon?.D&&brouillon.rev===dossier?.rev){const n=nettoyer(brouillon.D,TOUTES.filter(k=>!(lecture(k)&&F[k]||Object.keys(GROUPES).some(g=>fige(g)&&GROUPES[g].includes(k)))));D={...D,...n};modifie=true}
  $('corps').hidden=false;render();
+ if(AGENCE){let m=null;try{m=JSON.parse(sessionStorage.getItem(CLE_LECTURE));sessionStorage.removeItem(CLE_LECTURE)}catch(e){}
+  if(m?.id===ref){$('lecture').textContent=m.texte;$('lecture').hidden=false}}
 }catch(x){if(x.code===401)location.replace('admin.html');dire(x.message,true)}

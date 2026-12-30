@@ -45,6 +45,9 @@ mais visibles, à garder ; une page sans aucun lien serait vue comme une page sa
 2. Settings > Environment Variables : `ADMIN_PASSWORD`, 12 caractères au moins.
 3. Redéployer.
 
+Le bouton « Créer depuis un permis ou une carte d'identité » ne dépend pas de Vercel : il utilise le lecteur
+installé sur le PC du gérant, avec son abonnement Claude (voir `lecteur/LISEZMOI.md`).
+
 Les versions dev et publique partagent le même stockage si celui-ci est relié aux deux environnements.
 
 ## Checklist — à faire

@@ -1,0 +1,5 @@
+# Adresses autorisees a utiliser le lecteur, une par ligne (sans / a la fin).
+# Apres un changement, relancer installer.cmd.
+https://www.autorepar-depannage.com
+https://autorepar-depannage.com
+https://auto-repar-git-dev-titoulzs-projects.vercel.app
